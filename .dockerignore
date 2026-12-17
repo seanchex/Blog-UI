@@ -1,0 +1,7 @@
+**
+!app/**
+!lib/**
+!public/**
+!package*.json
+!*.config.mjs
+!tsconfig.json

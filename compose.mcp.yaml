@@ -1,0 +1,13 @@
+services:
+  mcp:
+    image: node:24-bookworm-slim
+    user: node
+    restart: unless-stopped
+    command: ["node","/mcp.mjs"]
+    env_file: ${MCP_ENV:-/etc/blog-ui/mcp.env}
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    volumes:
+      - ./ops/mcp.mjs:/mcp.mjs:ro
+      - /srv/blog-ui/documents:/documents:ro

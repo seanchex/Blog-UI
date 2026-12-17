@@ -1,0 +1,19 @@
+services:
+  web:
+    image: blog-ui:${RELEASE:?}
+    build: .
+    restart: unless-stopped
+    env_file: ${RUNTIME_ENV:-/etc/blog-ui/runtime.env}
+    environment:
+      RELEASE: ${RELEASE}
+    ports:
+      - "127.0.0.1:${PORT:?}:3000"
+    volumes:
+      - "${BLOG_DATA:-/srv/blog-ui/data}:/data"
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    healthcheck:
+      test: ["CMD","node","-e","fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
