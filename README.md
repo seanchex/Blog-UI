@@ -4,7 +4,7 @@
 
 ## 1　网络核查、接入拓扑和数据
 
-请先读 [上线手册](ops/DEPLOY.md) 和 [只读检查脚本](ops/inspect.sh)。现有边缘代理按精确域名转发到回环地址，两个版本共享宿主机持久化目录。只有宿主机 Nginx 分支适用自动切换脚本。容器反代、CDN 和其他代理的网络关系必须单独确认。
+请先读 [只读检查脚本](ops/inspect.sh) 和 [排查清单](ops/DEPLOY.md)。本机 PM2 部署请按 [当前上线与回滚手册](ops/native/README.md) 执行。现有边缘代理按精确域名转发到回环地址，两个版本共享宿主机持久化目录。只有宿主机 Nginx 分支适用自动切换脚本。容器反代、CDN 和其他代理的网络关系必须单独确认。
 
 |目录或表|职责|
 |---|---|
@@ -45,11 +45,11 @@ npm start -- -H 127.0.0.1
 浏览器测试需要本地 Chromium，可改 CHROME 指向 Chrome。测试另起临时库，在回环 39211–39213 运行，不操作生产库。部署不依赖 Chromium。
 
 * 首页 / 展示最新文章、近期杂谈和照片等预览。/posts 按分类或标签过滤，/posts/数字 提供 GFM 和高亮代码。/notes、/photos、/favorites、/tools、/friends 分别提供时间线、相册、分类资源与链接。样例内容均可删除。
-* /admin 首次使用 admin / admin 和初始化码。改为至少 12 位的唯一长密码，重新登录。导入 .md 或 .txt 会替换正文，文章上传图片会插入 Markdown，照片上传会填写链接。图片限制 8 MiB，保存文章 JSON 限制 2 MiB。勾选发布后保存，或在列表切换。站点配置支持站内图片路径及 HTTP(S) 链接。
+* /admin 首次使用 admin / admin 和初始化码。改为至少 12 位的唯一长密码，重新登录。导入 .md 或 .txt 会替换正文，文章上传图片会插入 Markdown，照片上传会填写链接。图片限制 8 MiB，保存文章 JSON 限制 2 MiB。可预览 Markdown，勾选「首页精选」会添加精选标签。勾选发布后保存，或在列表切换。站点配置支持站内图片路径及 HTTP(S) 链接。
 * /tools/ai-chat 需已改密的管理员。LLM_ENDPOINTS 填服务端可达的完整基础 URL，例 http://127.0.0.1:8080/v1 。页面填相同地址、模型和可选 Bearer 密钥。测试请求 GET /models，发送使用 POST /chat/completions。SSE 限时 180 秒。参数与会话存于当前来源的 localStorage，刷新保留，退出登录不会清除。导出当前会话为 JSON 后可清空。密钥不持久化。切勿在 URL 中包含密钥。
 * /tools/mcp 配置一个或多个 Streamable HTTP 服务，MCP_ENDPOINTS 填完整端点，多个 URL 用英文逗号分隔。使用 initialize、initialized、tools/list 和 tools/call，支持 JSON 或 SSE 回复、会话头、Bearer 和 30 秒超时。选中工具、检查参数模式、输入 JSON 并手动执行。服务或工具开关是当前浏览器的操作偏好，授权由上游控制。可将结果放入新对话，再自行输入问题。不会自动运行模型给出的指令。暂不支持 stdio、旧双端点 SSE 或 OAuth 登录。
 * 生产使用 HTTPS 或可信隔离网络。接口地址必须与服务端白名单中规范化后的完整 URL 一致，禁止重定向、查询串和片段。容器内的 127.0.0.1 指向自身。私有模型建议走已有受控隧道或独立受限网络，禁止为此公开模型端口。连接失败先从应用所在网络检查 DNS、路由、证书和鉴权。浏览器只访问本站，跨源错误应核实反代和 SITE_ORIGIN，无需设置通配 CORS。
 
 ## 3　GitHub、首次上线与更新
 
-查看 [完整操作指南](ops/DEPLOY.md)。main 用于发布，feat/*、fix/* 开发，通过 PR 审阅，发行版可打 vX.Y.Z 标签。Git 忽略运行数据和密钥，Docker 使用构建上下文白名单。不要用 git add -f 加入本地数据。
+优先查看 [PM2 部署与更新](ops/native/README.md)。另有 [Docker Compose 备选方案及 GitHub 工作流](ops/DEPLOY.md)。main 用于发布，feat/*、fix/* 开发，通过 PR 审阅，发行版可打 vX.Y.Z 标签。Git 忽略运行数据和密钥，Docker 使用构建上下文白名单。不要用 git add -f 加入本地数据。

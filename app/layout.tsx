@@ -4,7 +4,12 @@ import { Header } from "./ui";
 import type { CSSProperties } from "react";
 export const dynamic = "force-dynamic";
 export function generateMetadata() {
-  return { title: site().name, description: site().intro };
+  const s = site();
+  return {
+    title: s.name,
+    description: s.intro,
+    icons: { icon: s.logo || "/logo.svg" },
+  };
 }
 export default function Layout({ children }: { children: React.ReactNode }) {
   const s = site();

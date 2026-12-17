@@ -310,6 +310,7 @@ i {
   color: white;
 }
 dialog {
+  color: var(--fg);
   margin: auto;
   padding: 12px;
   background: var(--panel);

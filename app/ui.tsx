@@ -57,6 +57,41 @@ export function Shortcuts() {
     </div>
   );
 }
+function Photo({ photo, full = false }: { photo: Item; full?: boolean }) {
+  const [attempt, retry] = useState(0);
+  const missing = attempt >= 2 || !photo.url;
+  return (
+    <>
+      <img
+        key={attempt}
+        src={missing ? "/ocean.svg" : photo.url}
+        loading={full ? "eager" : "lazy"}
+        alt={missing ? "照片暂时无法加载" : photo.title}
+        onError={() => {
+          if (missing) return;
+          if (attempt === 0) window.setTimeout(() => retry(1), 750);
+          else retry(2);
+        }}
+      />
+      {!full && (
+        <span>
+          {photo.title}
+          {missing ? " · 加载失败" : ""}
+        </span>
+      )}
+      {full && missing && (
+        <button
+          onClick={(e) => {
+            e.stopPropagation();
+            retry(0);
+          }}
+        >
+          重新加载照片
+        </button>
+      )}
+    </>
+  );
+}
 export function Feed({
   items,
   kind,
@@ -109,8 +144,7 @@ export function Feed({
                     dialog.current?.showModal();
                   }}
                 >
-                  <img src={x.url} loading="lazy" alt={x.title} />
-                  <span>{x.title}</span>
+                  <Photo photo={x} />
                 </button>
               );
             if (kind === "notes")
@@ -154,7 +188,7 @@ export function Feed({
       </div>
       {kind === "photos" && (
         <dialog ref={dialog} onClick={() => dialog.current?.close()}>
-          <img src={pic?.url} alt={pic?.title} />
+          {pic && <Photo key={pic.id} photo={pic} full />}
           <button>关闭 ×</button> {pic?.title}
         </dialog>
       )}
