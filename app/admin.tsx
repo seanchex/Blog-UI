@@ -1,4 +1,6 @@
 "use client";
+import Markdown from "react-markdown";
+import gfm from "remark-gfm";
 import { useState } from "react";
 import { Item, sections, Site, Kind } from "../lib/config";
 import { request } from "./ui";
@@ -44,14 +46,19 @@ export default function Admin({
       <h1>{auth ? "站点管理" : "管理员登录"}</h1>
       <strong role="alert">{error}</strong>
       {!auth ? (
-        <form className="card max-w-md" onSubmit={form("login")}>
+        <form method="post" className="card max-w-md" onSubmit={form("login")}>
           <label>
             用户名
-            <input name="username" required />
+            <input name="username" autoComplete="username" required />
           </label>
           <label>
             密码
-            <input type="password" name="password" required />
+            <input
+              type="password"
+              autoComplete="current-password"
+              name="password"
+              required
+            />
           </label>
           {initial && (
             <label>
@@ -68,15 +75,17 @@ export default function Admin({
             <summary>
               {initial ? "首次登录，请先修改默认密码" : "修改密码"}
             </summary>
-            <form onSubmit={form("password")}>
+            <form method="post" onSubmit={form("password")}>
               <input
                 name="current"
+                autoComplete="current-password"
                 placeholder="原密码"
                 type="password"
                 required
               />
               <input
                 name="next"
+                autoComplete="new-password"
                 placeholder="新密码，至少 12 位"
                 type="password"
                 minLength={12}
@@ -89,7 +98,7 @@ export default function Admin({
             <>
               <details>
                 <summary>站点配置</summary>
-                <form onSubmit={form("site")}>
+                <form method="post" onSubmit={form("site")}>
                   {Object.entries({
                     name: "站名",
                     domain: "域名",
@@ -110,6 +119,7 @@ export default function Admin({
               <div className="columns">
                 <form
                   className="card"
+                  method="post"
                   id="editor"
                   onSubmit={(e) => {
                     e.preventDefault();
@@ -184,12 +194,39 @@ export default function Admin({
                       }}
                     />
                   </label>
+                  {x.kind === "posts" && (
+                    <label>
+                      <input
+                        type="checkbox"
+                        checked={x.tags
+                          .split(/[,，]/)
+                          .some((t) => t.trim() === "精选")}
+                        onChange={(e) => {
+                          const tags = x.tags
+                            .split(/[,，]/)
+                            .map((t) => t.trim())
+                            .filter((t) => t && t !== "精选");
+                          if (e.target.checked) tags.push("精选");
+                          set({ ...x, tags: tags.join(",") });
+                        }}
+                      />{" "}
+                      首页精选
+                    </label>
+                  )}
                   <textarea
                     rows={10}
                     placeholder="正文 / 介绍"
                     value={x.body}
                     onChange={(e) => set({ ...x, body: e.target.value })}
                   />
+                  {x.kind === "posts" && (
+                    <details>
+                      <summary>预览 Markdown</summary>
+                      <article>
+                        <Markdown remarkPlugins={[gfm]}>{x.body}</Markdown>
+                      </article>
+                    </details>
+                  )}
                   <label>
                     <input
                       type="checkbox"

@@ -26,7 +26,15 @@ const initial = {
   servers: [empty()] as Server[],
   threads: [[]] as Message[][],
 };
-export default function Chat({ mcp }: { mcp: boolean }) {
+export default function Chat({
+  mcp,
+  modelURL,
+  toolURL,
+}: {
+  mcp: boolean;
+  modelURL?: string;
+  toolURL?: string;
+}) {
   const [s, set] = useState(initial),
     [ready, init] = useState(false),
     [index, pick] = useState(0),
@@ -43,10 +51,17 @@ export default function Chat({ mcp }: { mcp: boolean }) {
   const abort = useRef<AbortController | null>(null);
   useEffect(() => {
     try {
-      set(JSON.parse(localStorage.nwChat || "null") || initial);
+      const saved = JSON.parse(localStorage.nwChat || "null");
+      set(
+        saved || {
+          ...initial,
+          endpoint: modelURL || initial.endpoint,
+          servers: [{ ...empty(), endpoint: toolURL || "" }],
+        },
+      );
     } catch {}
     init(true);
-  }, []);
+  }, [modelURL, toolURL]);
   useEffect(() => {
     if (ready)
       try {
@@ -58,6 +73,20 @@ export default function Chat({ mcp }: { mcp: boolean }) {
   const messages = s.threads[index],
     current = s.servers[server],
     selected = tools.find((t) => t.name === tool);
+  const parameter =
+    tool === "web_search"
+      ? "query"
+      : tool === "read_document"
+        ? "filename"
+        : "";
+  const [simple, simplify] = useState(true);
+  const [field, typeField] = useState("");
+  function resetArgs() {
+    typeField("");
+    simplify(true);
+    edit("{}");
+    output("");
+  }
   function update(p: Partial<Server>) {
     set({
       ...s,
@@ -70,7 +99,7 @@ export default function Chat({ mcp }: { mcp: boolean }) {
     choose("");
     bearer("");
     output("");
-    edit("{}");
+    resetArgs();
   }
   function record(ms: Message[]) {
     set((old) => ({
@@ -142,12 +171,18 @@ export default function Chat({ mcp }: { mcp: boolean }) {
                   endpoint: current.endpoint,
                   key: token,
                   name: tool,
-                  args: action === "call" ? JSON.parse(args) : {},
+                  args:
+                    action === "call"
+                      ? parameter && simple
+                        ? { [parameter]: field }
+                        : JSON.parse(args)
+                      : {},
                 },
             ctrl.signal,
           )
         ).json();
         if (action === "list") {
+          resetArgs();
           load(data.tools);
           choose(data.tools[0]?.name || "");
         } else output(JSON.stringify(data, null, 2));
@@ -280,12 +315,13 @@ export default function Chat({ mcp }: { mcp: boolean }) {
                       type={i < 2 ? "text" : "number"}
                       step={i === 2 ? 0.1 : 1}
                       value={s[k]}
-                      onChange={(e) =>
+                      onChange={(e) => {
+                        if (k === "endpoint") secret("");
                         set({
                           ...s,
                           [k]: i < 2 ? e.target.value : +e.target.value,
-                        })
-                      }
+                        });
+                      }}
                     />
                   </label>
                 ))}
@@ -310,8 +346,8 @@ export default function Chat({ mcp }: { mcp: boolean }) {
             <>
               <h2>联网搜索与文档读取</h2>
               <p>
-                连接提供 search 或 read 能力的服务，按工具声明输入
-                JSON。仅在点击执行后发送参数。
+                连接服务后选择工具。可用 list_documents 查看文件名，再用
+                read_document 读取内容。仅在点击执行后发送参数。
               </p>
               {tools.map((t) => (
                 <label key={t.name}>
@@ -335,7 +371,7 @@ export default function Chat({ mcp }: { mcp: boolean }) {
                     value={tool}
                     onChange={(e) => {
                       choose(e.target.value);
-                      edit("{}");
+                      resetArgs();
                       output("");
                     }}
                   >
@@ -344,14 +380,46 @@ export default function Chat({ mcp }: { mcp: boolean }) {
                     ))}
                   </select>
                   <p>{selected.description}</p>
-                  <pre>{JSON.stringify(selected.inputSchema, null, 2)}</pre>
-                  <textarea
-                    rows={5}
-                    value={args}
-                    onChange={(e) => edit(e.target.value)}
-                  />
+                  <details>
+                    <summary>参数格式</summary>
+                    <pre>{JSON.stringify(selected.inputSchema, null, 2)}</pre>
+                  </details>
+                  {parameter && (
+                    <label>
+                      <input
+                        type="checkbox"
+                        checked={!simple}
+                        onChange={() => simplify(!simple)}
+                      />{" "}
+                      自定义 JSON 参数
+                    </label>
+                  )}
+                  {parameter && simple ? (
+                    <label>
+                      {parameter === "query" ? "搜索关键词" : "文档文件名"}
+                      <input
+                        value={field}
+                        onChange={(e) => typeField(e.target.value)}
+                        placeholder={
+                          parameter === "query"
+                            ? "输入搜索内容"
+                            : "例如 guide.md"
+                        }
+                      />
+                    </label>
+                  ) : (
+                    <textarea
+                      rows={5}
+                      value={args}
+                      onChange={(e) => edit(e.target.value)}
+                    />
+                  )}
                   <button
-                    disabled={!current.enabled || current.off.includes(tool)}
+                    disabled={
+                      !current.enabled ||
+                      current.off.includes(tool) ||
+                      Boolean(parameter && simple && !field.trim())
+                    }
                     onClick={() => run("call")}
                   >
                     执行 {tool}
@@ -401,6 +469,18 @@ export default function Chat({ mcp }: { mcp: boolean }) {
               <textarea
                 rows={4}
                 placeholder="输入消息"
+                onKeyDown={(e) => {
+                  if (
+                    e.key === "Enter" &&
+                    (e.ctrlKey || e.metaKey) &&
+                    input.trim() &&
+                    !busy &&
+                    !e.nativeEvent.isComposing
+                  ) {
+                    e.preventDefault();
+                    run("chat");
+                  }
+                }}
                 value={input}
                 onChange={(e) => write(e.target.value)}
               />
@@ -409,7 +489,7 @@ export default function Chat({ mcp }: { mcp: boolean }) {
                 disabled={!input.trim()}
                 onClick={() => run("chat")}
               >
-                发送 ↑
+                发送
               </button>
             </>
           )}

@@ -80,12 +80,13 @@ export async function POST(req: Request, { params }: C) {
     }
     const p = await req.json(),
       d = db();
+    if (!isLogin && !(await logged())) return fail("登录已过期", 401);
     if (isLogin) {
       attempts = attempts.filter((t) => t > Date.now() - 60000);
       if (attempts.length >= 10) return fail("请稍后重试", 429);
       attempts.push(Date.now());
       if (
-        user.initial &&
+        account().initial &&
         (!process.env.SETUP_TOKEN || p.setup !== process.env.SETUP_TOKEN)
       )
         return fail("需要正确的首次初始化码", 403);
@@ -168,11 +169,14 @@ export async function POST(req: Request, { params }: C) {
         x.published,
         x.date,
       ];
-      if (x.id)
-        d.prepare(
-          "update items set kind=?,title=?,category=?,tags=?,body=?,url=?,published=?,date=? where id=?",
-        ).run(...vals, x.id);
-      else
+      if (x.id) {
+        const saved = d
+          .prepare(
+            "update items set kind=?,title=?,category=?,tags=?,body=?,url=?,published=?,date=? where id=?",
+          )
+          .run(...vals, x.id);
+        if (!saved.changes) return fail("内容已删除，请刷新页面", 404);
+      } else
         d.prepare(
           "insert into items(kind,title,category,tags,body,url,published,date) values(?,?,?,?,?,?,?,?)",
         ).run(...vals);

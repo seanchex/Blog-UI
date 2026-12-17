@@ -1,0 +1,21 @@
+[Unit]
+Description=Blog-UI local MCP tools
+After=network.target
+
+[Service]
+User=blogmcp
+Group=blogmcp
+EnvironmentFile=/etc/blog-ui/mcp.env
+Environment=DOCUMENTS_DIR=/srv/blog-ui/documents MCP_HOST=127.0.0.1 MCP_PORT=3189
+ExecStart=/opt/blog-ui/node/bin/node /opt/blog-ui/mcp.mjs
+Restart=on-failure
+RestartSec=5
+PrivateTmp=true
+NoNewPrivileges=true
+ProtectHome=true
+ProtectSystem=strict
+MemoryMax=160M
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

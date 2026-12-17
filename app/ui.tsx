@@ -4,7 +4,6 @@ import { usePathname } from "next/navigation";
 import {
   Sun,
   Moon,
-  ArrowUpRight,
   MessagesSquare,
   Blocks,
   Terminal,
@@ -50,12 +49,10 @@ export function Shortcuts() {
       <a href="/tools/ai-chat">
         <MessagesSquare />
         AI 对话
-        <ArrowUpRight />
       </a>
       <a href="/tools/mcp">
         <Blocks />
         MCP 工具
-        <ArrowUpRight />
       </a>
     </div>
   );
@@ -112,7 +109,7 @@ export function Feed({
                     dialog.current?.showModal();
                   }}
                 >
-                  <img src={x.url} alt={x.title} />
+                  <img src={x.url} loading="lazy" alt={x.title} />
                   <span>{x.title}</span>
                 </button>
               );
@@ -143,14 +140,13 @@ export function Feed({
                       {x.date}　·　{x.category}　{x.tags}
                     </small>
                   </div>
-                  <ArrowUpRight />
                 </a>
               );
             }
             return (
               <a className="card block" href={x.url || undefined} key={x.id}>
                 <small>{x.category}</small>
-                <h3>{x.title} ↗</h3>
+                <h3>{x.title}</h3>
                 <p>{x.body}</p>
               </a>
             );

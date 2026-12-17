@@ -199,7 +199,7 @@ footer {
 .workspace {
   display: grid;
   grid-template-columns: minmax(0, 1.88fr) minmax(0, 1fr);
-  gap: 5%;
+  column-gap: 5%;
 }
 .columns > div {
   min-width: 0;
@@ -225,13 +225,7 @@ footer {
 p {
   color: var(--muted);
 }
-.post > svg,
-.quick svg:last-child {
-  margin-left: auto;
-  width: 18px;
-  flex-shrink: 0;
-  color: var(--muted);
-}
+
 i,
 .quick a {
   border-radius: 13px;
@@ -257,6 +251,7 @@ i {
   gap: 10px;
 }
 .quick a {
+  justify-content: center;
   padding: 18px 12px;
   gap: 9px;
   font-size: 15px;

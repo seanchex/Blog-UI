@@ -32,12 +32,16 @@ export default async function Page({
   }
   if (["tools/ai-chat", "tools/mcp"].includes(route))
     return (await logged()) && !account().initial ? (
-      <Chat mcp={route === "tools/mcp"} />
+      <Chat
+        mcp={route === "tools/mcp"}
+        modelURL={process.env.LLM_ENDPOINTS?.split(",")[0]?.trim()}
+        toolURL={process.env.MCP_ENDPOINTS?.split(",")[0]?.trim()}
+      />
     ) : (
       <section>
         <h1>AI 工作台</h1>
         <p>此工作台仅供站长使用，请先登录并完成初始化。</p>
-        <a href="/admin">进入后台 →</a>
+        <a href="/admin">进入后台</a>
       </section>
     );
   const items = list();
@@ -48,7 +52,7 @@ export default async function Page({
     if (!post) notFound();
     return (
       <article>
-        <a href="/posts">← 全部文章</a>
+        <a href="/posts">全部文章</a>
         <h1>{post.title}</h1>
         <small>
           {post.date} · {post.category} · {post.tags} · 约{" "}
@@ -75,12 +79,17 @@ export default async function Page({
     );
   }
   if (route) notFound();
+  const featured = items.filter(
+    (x) =>
+      x.kind === "posts" &&
+      x.tags.split(/[,，]/).some((t) => t.trim() === "精选"),
+  );
   function preview(k: Kind, title: string, n = 3) {
     return (
       <section>
         <div className="heading">
           <h2>{title}</h2>
-          <a href={"/" + k}>全部 →</a>
+          <a href={"/" + k}>查看全部</a>
         </div>
         <Feed
           kind={k}
@@ -97,11 +106,17 @@ export default async function Page({
         <h1>{s.name}</h1>
         <p>{s.intro}</p>
         <a className="primary" href="/posts">
-          浏览文章　→
+          浏览文章
         </a>
       </div>
       <div className="columns">
         <div>
+          {featured.length > 0 && (
+            <section>
+              <h2>精选文章</h2>
+              <Feed kind="posts" items={featured.slice(0, 3)} home />
+            </section>
+          )}
           {preview("posts", "最新文章")}
           {preview("photos", "照片集")}
         </div>

@@ -10,6 +10,7 @@ const mock = createServer(async (req, res) => {
   if (req.url === "/v1/models") return res.end('{"data":[]}');
   const body = JSON.parse(raw);
   if (req.url === "/mcp") {
+    assert.equal(req.headers.authorization, "Bearer " + setup);
     if (body.method === "initialize") res.setHeader("Mcp-Session-Id", "abc");
     else assert.equal(req.headers["mcp-session-id"], "abc");
     const result =
@@ -54,6 +55,8 @@ const app = spawn(
       SETUP_TOKEN: setup,
       LLM_ENDPOINTS: up + "/v1",
       MCP_ENDPOINTS: up + "/mcp",
+      LOCAL_MCP_URL: up + "/mcp",
+      LOCAL_MCP_TOKEN: setup,
     },
   },
 );
@@ -101,6 +104,30 @@ try {
   };
   await post("save", draft);
   assert(!(await (await fetch(base + "/posts")).text()).includes(draft.title));
+  const adminHTML = await (
+    await fetch(base + "/admin", { headers: { cookie } })
+  ).text();
+  assert(adminHTML.includes(draft.title));
+  const { DatabaseSync } = await import("node:sqlite");
+  const db = new DatabaseSync(dir + "/blog.sqlite");
+  draft.id = db
+    .prepare("SELECT id FROM items WHERE title=?")
+    .get(draft.title).id;
+  assert.notEqual(
+    db.prepare("SELECT password FROM account").get().password,
+    login.password,
+  );
+  db.close();
+  await post("save", { ...draft, published: 1, tags: "精选" });
+  assert((await (await fetch(base + "/")).text()).includes("精选文章"));
+  await post("save", draft);
+  assert(
+    !(await (await fetch(base + "/posts/" + draft.id)).text()).includes(
+      draft.title,
+    ),
+  );
+  await post("delete", { id: draft.id });
+  await post("save", draft, 404);
   const image = JSON.parse(
     await post("upload", readFileSync("public/logo.svg")),
   );
@@ -115,58 +142,69 @@ try {
     await post("call", { endpoint: up + "/mcp", name: "search" }),
     /模拟检索结果/,
   );
-  browser = await chromium.launch({
-    executablePath: process.env.CHROME || "/usr/bin/chromium",
-  });
-  const page = await browser.newPage();
-  page.setDefaultTimeout(7000);
-  const errors = [];
-  page.on("pageerror", (e) => errors.push(String(e)));
-  await page
-    .context()
-    .addCookies([{ url: base, name: "nw", value: cookie.slice(3) }]);
-  for (const width of [1300, 375]) {
-    await page.setViewportSize({ width, height: 900 });
-    for (const route of [
-      "/",
-      "/posts",
-      "/posts/1",
-      "/notes",
-      "/photos",
-      "/favorites",
-      "/friends",
-      "/tools",
-      "/admin",
-      "/tools/mcp",
-      "/tools/ai-chat",
-    ]) {
-      const res = await page.goto(base + route, {
-        waitUntil: "domcontentloaded",
-      });
-      assert.equal(res.status(), 200, route);
-      assert(
-        await page.evaluate(
-          () => document.documentElement.scrollWidth <= innerWidth,
-        ),
-        route + " overflow",
-      );
-      if (route === "/" && process.env.SCREEN)
-        await page.screenshot({
-          path: process.env.SCREEN + width + ".png",
-          timeout: 12000,
+  if (process.env.API_ONLY) console.log("API tests passed");
+  else {
+    browser = await chromium.launch({
+      args: ["--disable-gpu"],
+      executablePath: process.env.CHROME || "/usr/bin/chromium",
+    });
+    const page = await browser.newPage();
+    await page.route("https://images.unsplash.com/**", (route) =>
+      route.abort(),
+    );
+    page.setDefaultTimeout(7000);
+    const errors = [];
+    page.on("pageerror", (e) => errors.push(String(e)));
+    await page
+      .context()
+      .addCookies([{ url: base, name: "nw", value: cookie.slice(3) }]);
+    for (const width of [1300, 375]) {
+      await page.setViewportSize({ width, height: 900 });
+      for (const route of [
+        "/",
+        "/posts",
+        "/posts/1",
+        "/notes",
+        "/photos",
+        "/favorites",
+        "/friends",
+        "/tools",
+        "/admin",
+        "/tools/mcp",
+        "/tools/ai-chat",
+      ]) {
+        const res = await page.goto(base + route, {
+          waitUntil: "domcontentloaded",
         });
+        assert.equal(res.status(), 200, route);
+        assert(
+          await page.evaluate(
+            () => document.documentElement.scrollWidth <= innerWidth,
+          ),
+          route + " overflow",
+        );
+        if (route === "/" && process.env.SCREEN)
+          await page.screenshot({
+            path: process.env.SCREEN + width + ".png",
+            timeout: 12000,
+          });
+      }
     }
+    await page.waitForTimeout(500);
+    await page
+      .locator("input")
+      .first()
+      .fill(up + "/v1");
+    await page.getByPlaceholder("输入消息").fill("hello");
+    await page
+      .getByRole("button", { name: "发送", exact: true })
+      .press("Enter");
+    await page
+      .getByText("鲸落", { exact: true })
+      .waitFor({ state: "attached" });
+    assert.deepEqual(errors, []);
+    console.log("Smoke tests passed");
   }
-  await page.waitForTimeout(500);
-  await page
-    .locator("input")
-    .first()
-    .fill(up + "/v1");
-  await page.getByPlaceholder("输入消息").fill("hello");
-  await page.getByText("发送 ↑").click();
-  await page.getByText("鲸落", { exact: true }).waitFor();
-  assert.deepEqual(errors, []);
-  console.log("Smoke tests passed");
 } finally {
   await browser?.close();
   app.kill();

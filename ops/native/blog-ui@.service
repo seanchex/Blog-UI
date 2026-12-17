@@ -1,0 +1,29 @@
+[Unit]
+Description=Blog-UI Next.js on loopback %i
+After=network.target
+StartLimitIntervalSec=120
+StartLimitBurst=4
+
+[Service]
+User=blogui
+Group=blogui
+WorkingDirectory=/srv/blog-ui/slots/%i
+Environment=PATH=/opt/blog-ui/node/bin:/usr/bin:/bin
+Environment=NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 HOSTNAME=127.0.0.1 PORT=%i DATA_DIR=/srv/blog-ui/data
+Environment=PM2_HOME=/srv/blog-ui/blogui/pm2-%i
+EnvironmentFile=/etc/blog-ui/runtime.env
+EnvironmentFile=/etc/blog-ui/%i.env
+ExecStart=/opt/blog-ui/node/bin/node /opt/blog-ui/pm2/node_modules/pm2/bin/pm2-runtime start server.js --name blog-ui-%i
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=30
+UMask=0077
+PrivateTmp=true
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/srv/blog-ui/blogui /srv/blog-ui/data
+MemoryMax=550M
+
+[Install]
+WantedBy=multi-user.target

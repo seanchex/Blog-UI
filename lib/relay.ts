@@ -54,7 +54,9 @@ export async function relay(
     "Content-Type": "application/json",
     Accept: "application/json, text/event-stream",
   });
-  if (c.key) headers.set("Authorization", "Bearer " + c.key);
+  const trusted = mcp && process.env.LOCAL_MCP_URL === url.href;
+  const bearer = trusted ? process.env.LOCAL_MCP_TOKEN : c.key;
+  if (bearer) headers.set("Authorization", "Bearer " + bearer);
   const timeout = AbortSignal.any([
     signal,
     AbortSignal.timeout(action === "chat" ? 180000 : 30000),
