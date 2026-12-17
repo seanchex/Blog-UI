@@ -96,8 +96,18 @@ trap restore ERR INT TERM
 route "$target"
 nginx -t
 systemctl reload nginx
-for i in {1..15}; do if edge "$release"; then break; fi; sleep 1; done
-edge "$release"
-[[ $(www) == "$baseline" ]]
+# New and retiring Nginx workers may overlap during a graceful reload.
+stable=0
+for i in {1..15}; do
+  sleep 1
+  if edge "$release" && [[ $(www) == "$baseline" ]]; then
+    stable=$((stable+1))
+    if [[ $stable == 3 ]]; then break; fi
+  else
+    echo "等待反代版本与原站校验稳定，第 $i 次检查" >&2
+    stable=0
+  fi
+done
+[[ $stable == 3 ]]
 trap - ERR INT TERM
 echo "切换成功 $release"
